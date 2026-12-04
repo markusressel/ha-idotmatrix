@@ -25,17 +25,13 @@ from .const import (
     MAX_IDLE_TIMEOUT,
     MIN_IDLE_TIMEOUT,
     PENDING_DEVICES,
-    SCREEN_SIZES,
+    screen_size_name,
 )
 from .device import IDotMatrixDevice
 
 _LOGGER = logging.getLogger(__name__)
 
 LOCAL_NAME_PREFIX = "IDM-"
-
-
-def _screen_size_key(screen_size: ScreenSize) -> str:
-    return next(key for key, value in SCREEN_SIZES.items() if value == screen_size)
 
 
 class IDotMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -137,7 +133,7 @@ class IDotMatrixConfigFlow(ConfigFlow, domain=DOMAIN):
             data={
                 CONF_ADDRESS: discovery_info.address,
                 CONF_NAME: discovery_info.name,
-                CONF_SCREEN_SIZE: _screen_size_key(info.screen_size),
+                CONF_SCREEN_SIZE: screen_size_name(info.screen_size),
             },
         )
 
