@@ -192,6 +192,10 @@ uv run --no-sync python -m pytest
 
 The library does the protocol work, see its [documentation of the protocol](https://github.com/markusressel/idotmatrix-api-client/blob/main/docs/DEVICE-PROTOCOL.md).
 
+## Related projects
+
+- [EarMaster/home-assistant-idotmatrix](https://github.com/EarMaster/home-assistant-idotmatrix): another Home Assistant integration for the displays.
+
 ## License
 
 AGPL-3.0, see [LICENSE](LICENSE).
