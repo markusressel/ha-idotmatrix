@@ -27,11 +27,19 @@ HEARTBEAT_INTERVAL = 60
 # busy with the previous one lets the display miss the acknowledgement of a chunk (the upload fails after 5 seconds).
 UPLOAD_PAUSE = 1.0
 
+# The keys are the names the displays are sold with, also used as the model name: rows x columns, so the 24x48 is
+# 48 pixels wide (its ScreenSize value is (width, height) = (48, 24)).
 SCREEN_SIZES = {
     "16x16": ScreenSize.SIZE_16x16,
     "32x32": ScreenSize.SIZE_32x32,
     "64x64": ScreenSize.SIZE_64x64,
+    "24x48": ScreenSize.SIZE_24x48,
 }
+
+
+def screen_size_name(screen_size: ScreenSize) -> str:
+    """The name of a screen size, the key in SCREEN_SIZES."""
+    return next(key for key, value in SCREEN_SIZES.items() if value == screen_size)
 
 # The device reports its screen type when connecting, see DeviceInfo of the library. This is the model name.
 MANUFACTURER = "iDotMatrix"

@@ -7,7 +7,7 @@ from homeassistant.helpers.device_registry import CONNECTION_BLUETOOTH, DeviceIn
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN, MANUFACTURER, screen_size_name
 from .device import IDotMatrixDevice
 
 
@@ -23,12 +23,11 @@ class IDotMatrixEntity(RestoreEntity, Entity):
     def __init__(self, device: IDotMatrixDevice, key: str) -> None:
         self._device = device
         self._attr_unique_id = f"{device.address}_{key}"
-        width, height = device.screen_size.value
         self._attr_device_info = DeviceInfo(
             connections={(CONNECTION_BLUETOOTH, device.address)},
             name=device.name,
             manufacturer=MANUFACTURER,
-            model=f"{width}x{height}",
+            model=screen_size_name(device.screen_size),
             sw_version=device.firmware_version,
         )
 

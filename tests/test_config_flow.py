@@ -125,6 +125,20 @@ async def test_bluetooth_discovery_cannot_connect(
     assert result["data"][CONF_SCREEN_SIZE] == "32x32"
 
 
+async def test_a_24x48_display_is_detected(
+    hass: HomeAssistant, ble_device, client: MagicMock, reachable: None
+) -> None:
+    client.common.get_device_info.return_value = DeviceInfo("7.01", 6, False, 1)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_BLUETOOTH}, data=_service_info(ble_device)
+    )
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input={})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_SCREEN_SIZE] == "24x48"
+
+
 async def test_no_answer_is_cannot_connect(
     hass: HomeAssistant, ble_device, client: MagicMock, reachable: None
 ) -> None:

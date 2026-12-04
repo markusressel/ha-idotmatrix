@@ -7,7 +7,7 @@ from bleak.exc import BleakError
 from idotmatrix import ScreenSize
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
-from custom_components.idotmatrix.const import DOMAIN
+from custom_components.idotmatrix.const import CONF_SCREEN_SIZE, DOMAIN
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -54,6 +54,23 @@ async def test_device_is_registered(hass: HomeAssistant, setup: MockConfigEntry)
     assert device is not None
     assert device.manufacturer == "iDotMatrix"
     assert device.model == "64x64"
+
+
+async def test_the_model_of_a_24x48_is_named_like_the_display(
+    hass: HomeAssistant, config_entry: MockConfigEntry, client: MagicMock, reachable: None
+) -> None:
+    """The display is sold as 24x48 (rows x columns), although it is 48 pixels wide."""
+    config_entry = MockConfigEntry(
+        domain=DOMAIN, unique_id=config_entry.unique_id, title=config_entry.title,
+        data={**config_entry.data, CONF_SCREEN_SIZE: "24x48"},
+    )
+    config_entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    device = dr.async_get(hass).async_get_device_by_connection((dr.CONNECTION_BLUETOOTH, ADDRESS), config_entry.entry_id)
+
+    assert device.model == "24x48"
 
 
 async def test_time_is_synced_and_firmware_is_registered_on_every_connection(

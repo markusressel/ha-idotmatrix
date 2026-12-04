@@ -1,6 +1,6 @@
 # iDotMatrix for Home Assistant
 
-A [Home Assistant](https://www.home-assistant.io) integration for [iDotMatrix](https://github.com/markusressel/idotmatrix-api-client) pixel displays (16x16, 32x32, 64x64), built on the
+A [Home Assistant](https://www.home-assistant.io) integration for [iDotMatrix](https://github.com/markusressel/idotmatrix-api-client) pixel displays (16x16, 32x32, 64x64, 24x48), built on the
 [idotmatrix-api-client](https://github.com/markusressel/idotmatrix-api-client) library.
 
 - **Set up from the UI**: displays are discovered automatically (Bluetooth name `IDM-*`) and offered in the integrations page.
@@ -186,7 +186,7 @@ Local files have to be in a folder that is listed in
 
 ```sh
 uv venv --python 3.14
-uv pip install -r requirements_test.txt idotmatrix-api-client==1.1.0   # or -e ../idotmatrix-api-client
+uv pip install -r requirements_test.txt idotmatrix-api-client==1.2.0   # or -e ../idotmatrix-api-client
 uv run --no-sync python -m pytest
 ```
 

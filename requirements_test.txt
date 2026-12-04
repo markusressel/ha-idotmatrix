@@ -1,4 +1,5 @@
-pytest-homeassistant-custom-component
+# without a lower bound uv falls back to 0.2.1 (Home Assistant 0.31), which does not build on Python 3.14
+pytest-homeassistant-custom-component>=0.13
 # requirements of the Home Assistant integrations this one depends on (bluetooth, bluetooth_adapters, usb)
 aiousbwatcher==1.1.2
 bluetooth-adapters==2.4.0
