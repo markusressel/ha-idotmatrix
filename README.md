@@ -70,7 +70,7 @@ All actions target the light of a display.
 | `idotmatrix.set_effect` | An effect with 2 to 7 colors. |
 | `idotmatrix.countdown` | Starts, pauses, restarts or stops the countdown. |
 | `idotmatrix.chronograph` | Starts, pauses, resumes or resets the stopwatch. |
-| `idotmatrix.scoreboard` | Two scores, 0 to 999. |
+| `idotmatrix.scoreboard` | Two scores, 0 to 999 (99 on the 24x48, higher scores show 99). |
 | `idotmatrix.set_pixels` | Colors single pixels. |
 | `idotmatrix.set_eco` | The night mode: dims the display between two times. Updates the night mode entities. |
 | `idotmatrix.music_sync` | Music sync with the microphone of the display and its sensitivity. |
@@ -186,7 +186,7 @@ Local files have to be in a folder that is listed in
 
 ```sh
 uv venv --python 3.14
-uv pip install -r requirements_test.txt idotmatrix-api-client==1.2.0   # or -e ../idotmatrix-api-client
+uv pip install -r requirements_test.txt idotmatrix-api-client==1.2.1   # or -e ../idotmatrix-api-client
 uv run --no-sync python -m pytest
 ```
 
