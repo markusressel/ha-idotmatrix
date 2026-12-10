@@ -83,6 +83,8 @@ class IDotMatrixDevice:
         self._connected = False
         # whether a Bluetooth adapter or proxy sees the display (it was found at the start, or this would fail)
         self._present = True
+        # the display vanished while it was not connected: it lost its power (or went out of reach)
+        self._lost = False
         # the task that shows the pictures of a slideshow, as long as there is one
         self.slideshow: asyncio.Task | None = None
 
@@ -162,12 +164,29 @@ class IDotMatrixDevice:
     def update_ble_device(self, ble_device: BLEDevice) -> None:
         """The scanners found the device again, possibly through another adapter or proxy."""
         self.client.set_ble_device(ble_device)
+        if self._lost:
+            self._lost = False
+            self._restarted()
         self._set_present(True)
 
     @callback
     def async_gone(self) -> None:
         """No scanner has seen the display for a while: it has no power, or it is out of reach."""
+        # a connected display does not advertise, so it is only lost when it vanishes while not connected
+        if not self._connected:
+            self._lost = True
         self._set_present(False)
+
+    def _restarted(self) -> None:
+        """
+        The display is back after it vanished, which is nearly always a loss of power. It then starts with the
+        screen on, whatever it was before, so the assumed state follows. What it shows is its own choice, not what
+        was sent last (a slideshow goes on with its next picture).
+        """
+        _LOGGER.info("%s is back after it was gone, it starts with the screen on", self.address)
+        self.state.is_on = True
+        self.state.mode = None
+        self.async_state_changed()
 
     @property
     def available(self) -> bool:

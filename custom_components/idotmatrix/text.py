@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from homeassistant.components.text import TextEntity
 from homeassistant.core import HomeAssistant, State
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -34,9 +35,15 @@ class IDotMatrixText(IDotMatrixEntity, TextEntity):
     def native_value(self) -> str | None:
         return self._value
 
+    def _stored_data(self) -> dict[str, Any]:
+        return {"value": self._value}
+
+    def _restore_data(self, data: dict[str, Any]) -> None:
+        if isinstance(data.get("value"), str):
+            self._value = data["value"]
+
     def _restore(self, last_state: State) -> None:
-        if last_state.state not in ("unknown", "unavailable"):
-            self._value = last_state.state
+        self._value = last_state.state
 
     async def async_set_value(self, value: str) -> None:
         self._device.stop_slideshow()

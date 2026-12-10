@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from datetime import time
 
 from homeassistant.components.time import TimeEntity
@@ -41,6 +42,12 @@ class IDotMatrixNightModeTime(IDotMatrixEntity, TimeEntity):
     @property
     def native_value(self) -> time:
         return getattr(self._device.state, self._attribute)
+
+    def _stored_data(self) -> dict[str, Any]:
+        return {"value": getattr(self._device.state, self._attribute).isoformat()}
+
+    def _restore_data(self, data: dict[str, Any]) -> None:
+        setattr(self._device.state, self._attribute, time.fromisoformat(data["value"]))
 
     def _restore(self, last_state: State) -> None:
         try:
