@@ -34,7 +34,7 @@ If nothing is discovered, add the integration manually. It lists every display t
 
 ## Entities
 
-The display does not report its state, so the state of the entities is assumed (the last thing that was sent) and restored after a restart. Home Assistant would show two lightning buttons instead of a toggle for entities that are marked as "assumed", so they are shown as normal toggles.
+The display does not report its state, so the state of the entities is assumed (the last thing that was sent) and restored after a restart of Home Assistant, also when the display could not be reached at that moment. After a loss of power the display starts with the screen on, so the light turns on in Home Assistant when the display comes back after it was gone. Home Assistant would show two lightning buttons instead of a toggle for entities that are marked as "assumed", so they are shown as normal toggles.
 
 | Entity | What it does |
 |---|---|
@@ -189,6 +189,8 @@ uv venv --python 3.14
 uv pip install -r requirements_test.txt idotmatrix-api-client==2.1.0   # or -e ../idotmatrix-api-client
 uv run --no-sync python -m pytest
 ```
+
+Versions look like `2.1.1+lib.2.1.0`: the version of the integration, then the version of [idotmatrix-api-client](https://github.com/markusressel/idotmatrix-api-client) it uses. Home Assistant and HACS compare only the part before the `+`.
 
 The library does the protocol work, see its [documentation of the protocol](https://github.com/markusressel/idotmatrix-api-client/blob/main/docs/DEVICE-PROTOCOL.md).
 

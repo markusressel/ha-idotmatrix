@@ -19,7 +19,15 @@ from homeassistant.core import HomeAssistant, State, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import IDotMatrixConfigEntry
-from .const import MAX_BRIGHTNESS_PERCENT, MIN_BRIGHTNESS_PERCENT, MODE_CLOCK, MODE_EFFECT, MODE_LIGHT
+from .const import (
+    MAX_BRIGHTNESS_PERCENT,
+    MIN_BRIGHTNESS_PERCENT,
+    MODE_CLOCK,
+    MODE_CONTENT,
+    MODE_EFFECT,
+    MODE_LIGHT,
+    MODE_MUSIC,
+)
 from .device import DEFAULT_PALETTE, IDotMatrixDevice
 from .entity import IDotMatrixEntity
 from .services import async_setup_services
@@ -34,6 +42,14 @@ EFFECTS = {
     "Rainbow (diagonal left)": EffectStyle.DIAGONAL_LEFT_RAINBOW_ON_BLACK,
     "Random colored pixels": EffectStyle.RANDOM_COLORED_PIXELS,
 }
+
+
+MODES = (MODE_LIGHT, MODE_EFFECT, MODE_CLOCK, MODE_MUSIC, MODE_CONTENT)
+
+
+def _rgb(value: Any) -> tuple[int, int, int]:
+    red, green, blue = (int(channel) for channel in value)
+    return red, green, blue
 
 
 def brightness_to_percent(brightness: int) -> int:
@@ -82,6 +98,26 @@ class IDotMatrixLight(IDotMatrixEntity, LightEntity):
         if state.mode == MODE_CLOCK:
             return EFFECT_CLOCK
         return state.effect if state.mode == MODE_EFFECT else None
+
+    def _stored_data(self) -> dict[str, Any]:
+        state = self._device.state
+        return {
+            "is_on": state.is_on,
+            "brightness": state.brightness,
+            "rgb_color": None if state.rgb_color is None else list(state.rgb_color),
+            "mode": state.mode,
+            "effect": state.effect,
+        }
+
+    def _restore_data(self, data: dict[str, Any]) -> None:
+        # read everything first, so that broken data changes nothing
+        is_on = bool(data["is_on"])
+        brightness = max(1, min(255, int(data["brightness"])))
+        rgb_color = None if data.get("rgb_color") is None else _rgb(data["rgb_color"])
+        state = self._device.state
+        state.is_on, state.brightness, state.rgb_color = is_on, brightness, rgb_color
+        state.mode = data.get("mode") if data.get("mode") in MODES else None
+        state.effect = data.get("effect") if data.get("effect") in EFFECTS else None
 
     def _restore(self, last_state: State) -> None:
         state = self._device.state
@@ -166,6 +202,12 @@ class IDotMatrixClockLight(IDotMatrixEntity, LightEntity):
     @property
     def rgb_color(self) -> tuple[int, int, int]:
         return self._device.state.clock_color
+
+    def _stored_data(self) -> dict[str, Any]:
+        return {"clock_color": list(self._device.state.clock_color)}
+
+    def _restore_data(self, data: dict[str, Any]) -> None:
+        self._device.state.clock_color = _rgb(data["clock_color"])
 
     def _restore(self, last_state: State) -> None:
         if (rgb_color := last_state.attributes.get(ATTR_RGB_COLOR)) is not None:

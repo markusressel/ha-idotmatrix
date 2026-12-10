@@ -92,6 +92,12 @@ class IDotMatrixSwitch(IDotMatrixEntity, SwitchEntity):
     def is_on(self) -> bool:
         return self.entity_description.get_fn(self._device)
 
+    def _stored_data(self) -> dict[str, Any]:
+        return {"is_on": self.entity_description.get_fn(self._device)}
+
+    def _restore_data(self, data: dict[str, Any]) -> None:
+        self.entity_description.set_fn(self._device, bool(data["is_on"]))
+
     def _restore(self, last_state: State) -> None:
         self.entity_description.set_fn(self._device, last_state.state == STATE_ON)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -87,6 +88,14 @@ class IDotMatrixSelect(IDotMatrixEntity, SelectEntity):
         if self._device.state.mode != self.entity_description.mode:
             return None
         return self.entity_description.get_fn(self._device)
+
+    def _stored_data(self) -> dict[str, Any]:
+        return {"option": self.entity_description.get_fn(self._device)}
+
+    def _restore_data(self, data: dict[str, Any]) -> None:
+        # what is shown (the mode) is kept by the main light
+        if data.get("option") in self.entity_description.options:
+            self.entity_description.set_fn(self._device, data["option"])
 
     def _restore(self, last_state: State) -> None:
         if last_state.state in self.entity_description.options:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any
 from homeassistant.components.number import NumberEntity, NumberMode
 from homeassistant.const import PERCENTAGE, EntityCategory
 from homeassistant.core import HomeAssistant, State
@@ -38,6 +39,12 @@ class IDotMatrixNightModeBrightness(IDotMatrixEntity, NumberEntity):
     @property
     def native_value(self) -> float:
         return self._device.state.night_brightness
+
+    def _stored_data(self) -> dict[str, Any]:
+        return {"value": self._device.state.night_brightness}
+
+    def _restore_data(self, data: dict[str, Any]) -> None:
+        self._device.state.night_brightness = max(1, min(100, int(data["value"])))
 
     def _restore(self, last_state: State) -> None:
         try:
