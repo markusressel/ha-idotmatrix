@@ -131,10 +131,15 @@ async def test_entities_are_unavailable_while_no_scanner_sees_the_display(
     await hass.async_block_till_done()
     assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
 
+    # seen again, it stays unavailable until it is connected and has its state again (it may have restarted)
     config_entry.runtime_data.update_ble_device(ble_device)
     await hass.async_block_till_done()
-    assert hass.states.get(LIGHT).state != STATE_UNAVAILABLE
     client.set_ble_device.assert_called_with(ble_device)
+    assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
+
+    await client.add_connection_listener.call_args.args[0].on_connected()
+    await hass.async_block_till_done()
+    assert hass.states.get(LIGHT).state != STATE_UNAVAILABLE
 
 
 async def test_a_connected_display_stays_available_when_the_scanners_lose_it(

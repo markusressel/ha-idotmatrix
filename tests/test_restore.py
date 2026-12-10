@@ -1,8 +1,8 @@
 """Tests of what the entities keep over a restart, and of a display that restarts by itself."""
 
-from unittest.mock import MagicMock
+import asyncio
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from bleak.backends.device import BLEDevice
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -144,35 +144,88 @@ async def test_the_stored_data_follows_the_display_while_it_is_unavailable(
     assert _stored(hass, LIGHT)["is_on"] is False
 
 
-async def test_a_display_that_lost_its_power_is_on_when_it_is_back(
-    hass: HomeAssistant, setup: MockConfigEntry, ble_device: BLEDevice
+async def test_after_a_dropped_connection_the_display_is_unavailable_until_it_has_its_state_again(
+    hass: HomeAssistant, setup: MockConfigEntry, client: MagicMock
 ) -> None:
-    # GIVEN a light that is off
-    await hass.services.async_call("light", "turn_off", {"entity_id": LIGHT}, blocking=True)
-
-    # WHEN the display vanishes while it is not connected, and comes back
-    setup.runtime_data.async_gone()
-    await hass.async_block_till_done()
-    setup.runtime_data.update_ble_device(ble_device)
-    await hass.async_block_till_done()
-
-    # THEN it is on, like a display that starts after a loss of power
-    assert hass.states.get(LIGHT).state == STATE_ON
-
-
-async def test_a_connected_display_that_the_scanners_lose_keeps_its_state(
-    hass: HomeAssistant, setup: MockConfigEntry, client: MagicMock, ble_device: BLEDevice
-) -> None:
-    """A connected display does not advertise, so the scanners lose it without a loss of power."""
+    # GIVEN a light that is off and connected
     await hass.services.async_call("light", "turn_off", {"entity_id": LIGHT}, blocking=True)
     listener = client.add_connection_listener.call_args.args[0]
     await listener.on_connected()
+    await hass.async_block_till_done()
+    client.common.turn_off.reset_mock()
+    client.common.set_brightness.reset_mock()
 
-    # WHEN the scanners lose it while it is connected, and it is seen again after it disconnected
-    setup.runtime_data.async_gone()
+    # WHEN the connection drops (f.e. the display restarted)
     await listener.on_disconnected()
-    setup.runtime_data.update_ble_device(ble_device)
     await hass.async_block_till_done()
 
-    # THEN it is still off
+    # THEN it is unavailable
+    assert hass.states.get(LIGHT).state == STATE_UNAVAILABLE
+
+    # WHEN it is connected again
+    await listener.on_connected()
+    await hass.async_block_till_done()
+
+    # THEN the screen got the assumed state, the brightness first, and the light is off again
+    client.common.set_brightness.assert_awaited_once()
+    client.common.turn_off.assert_awaited_once()
+    client.common.turn_on.assert_not_awaited()
     assert hass.states.get(LIGHT).state == STATE_OFF
+
+
+async def test_every_connection_sends_the_assumed_screen_state(
+    hass: HomeAssistant, setup: MockConfigEntry, client: MagicMock
+) -> None:
+    await hass.services.async_call("light", "turn_on", {"entity_id": LIGHT, "brightness": 128}, blocking=True)
+    client.common.turn_on.reset_mock()
+
+    await client.add_connection_listener.call_args.args[0].on_connected()
+    await hass.async_block_till_done()
+
+    client.common.set_brightness.assert_awaited_with(50)
+    client.common.turn_on.assert_awaited_once()
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+
+async def test_a_dropped_connection_is_restored_by_itself(
+    hass: HomeAssistant, setup: MockConfigEntry, client: MagicMock
+) -> None:
+    listener = client.add_connection_listener.call_args.args[0]
+    client.connect = AsyncMock(side_effect=listener.on_connected)
+    await listener.on_connected()
+
+    with patch("custom_components.idotmatrix.device.RECONNECT_MIN_DELAY", 0):
+        await listener.on_disconnected()
+        for _ in range(10):
+            await asyncio.sleep(0)
+        await hass.async_block_till_done()
+
+    client.connect.assert_awaited_once()
+    assert hass.states.get(LIGHT).state == STATE_ON
+
+
+async def test_a_connection_that_the_integration_closes_keeps_the_display_available(
+    hass: HomeAssistant, setup: MockConfigEntry, client: MagicMock
+) -> None:
+    """The idle timeout closes the connection, the display is still there."""
+    listener = client.add_connection_listener.call_args.args[0]
+    await listener.on_connected()
+    client.disconnect = AsyncMock(side_effect=listener.on_disconnected)
+
+    await setup.runtime_data._async_close()
+    await hass.async_block_till_done()
+
+    assert hass.states.get(LIGHT).state == STATE_ON
+    assert setup.runtime_data._reconnect_task is None
+
+
+async def test_a_connected_display_that_the_scanners_lose_stays_available(
+    hass: HomeAssistant, setup: MockConfigEntry, client: MagicMock
+) -> None:
+    """A connected display does not advertise, so the scanners lose it while it works."""
+    await client.add_connection_listener.call_args.args[0].on_connected()
+
+    setup.runtime_data.async_gone()
+    await hass.async_block_till_done()
+
+    assert hass.states.get(LIGHT).state == STATE_ON

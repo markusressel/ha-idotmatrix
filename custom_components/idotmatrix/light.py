@@ -20,15 +20,13 @@ from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import IDotMatrixConfigEntry
 from .const import (
-    MAX_BRIGHTNESS_PERCENT,
-    MIN_BRIGHTNESS_PERCENT,
     MODE_CLOCK,
     MODE_CONTENT,
     MODE_EFFECT,
     MODE_LIGHT,
     MODE_MUSIC,
 )
-from .device import DEFAULT_PALETTE, IDotMatrixDevice
+from .device import DEFAULT_PALETTE, IDotMatrixDevice, brightness_to_percent
 from .entity import IDotMatrixEntity
 from .services import async_setup_services
 
@@ -50,12 +48,6 @@ MODES = (MODE_LIGHT, MODE_EFFECT, MODE_CLOCK, MODE_MUSIC, MODE_CONTENT)
 def _rgb(value: Any) -> tuple[int, int, int]:
     red, green, blue = (int(channel) for channel in value)
     return red, green, blue
-
-
-def brightness_to_percent(brightness: int) -> int:
-    """Home Assistant uses 1-255, the display 5-100 %."""
-    percent = round(brightness / 255 * 100)
-    return max(MIN_BRIGHTNESS_PERCENT, min(MAX_BRIGHTNESS_PERCENT, percent))
 
 
 async def async_setup_entry(

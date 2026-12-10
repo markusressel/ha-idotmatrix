@@ -45,8 +45,9 @@ tests/               pytest-homeassistant-custom-component, the library client i
   `RestoreEntity`, from their extra restore data (`_stored_data` / `_restore_data`), not from the Home Assistant state:
   that is "unavailable" whenever the display could not be reached or the entity was disabled when it was stored, which
   turned a light that was on into one that is off. The state is only used without extra data (up to 2.1.0), and not
-  when it is unavailable or unknown. A display that vanished while it was not connected and comes back has lost its
-  power and starts with the screen on, so the light is on then (`IDotMatrixDevice._restarted`). `DeviceState.mode` says what is shown (light, effect, clock, music, content). Entities that start
+  when it is unavailable or unknown. Every connection sends the assumed brightness and on/off state to the display
+  (`IDotMatrixDevice.async_restore_screen`), because a display that restarted starts with the screen on and a new
+  connection plays an animation. `DeviceState.mode` says what is shown (light, effect, clock, music, content). Entities that start
   something (clock style, music sync scene) are unknown while something else is shown, which makes it possible to choose
   the same option again.
 - **Errors:** wrap library calls with `IDotMatrixDevice.call()`, which turns library errors into `HomeAssistantError`
@@ -54,7 +55,11 @@ tests/               pytest-homeassistant-custom-component, the library client i
 - **One connection only:** the display accepts one Bluetooth connection (also the one of the phone app).
 - **Availability:** the entities are unavailable while the display is neither connected nor seen by a scanner
   (`bluetooth.async_track_unavailable`), e.g. without power, so automations notice when it comes back. A connected
-  display stops advertising, so losing it in the scanners alone does not make it unavailable.
+  display stops advertising, so losing it in the scanners alone does not make it unavailable. After a connection that
+  dropped without the integration closing it (or a display that vanished while it was not connected) the entities stay
+  unavailable until the display is connected again and has its assumed state; the integration reconnects by itself
+  (`_async_reconnect`), because Home Assistant does not call services of unavailable entities. Connections that the
+  integration closes itself (the idle timeout, unloading) do not count.
 
 ## Conventions
 
