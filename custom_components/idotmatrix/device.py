@@ -25,11 +25,28 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import CLOCK_STYLES, DOMAIN, HEARTBEAT_INTERVAL, MODE_CLOCK, MODE_CONTENT, UPLOAD_PAUSE
+from .const import (
+    CLOCK_STYLES,
+    DOMAIN,
+    HEARTBEAT_INTERVAL,
+    MAX_BRIGHTNESS_PERCENT,
+    MIN_BRIGHTNESS_PERCENT,
+    MODE_CLOCK,
+    MODE_CONTENT,
+    RECONNECT_MAX_DELAY,
+    RECONNECT_MIN_DELAY,
+    UPLOAD_PAUSE,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
 DEFAULT_PALETTE = [(255, 0, 0), (255, 165, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (160, 32, 240)]
+
+
+def brightness_to_percent(brightness: int) -> int:
+    """Home Assistant uses 1-255, the display 5-100 %."""
+    percent = round(brightness / 255 * 100)
+    return max(MIN_BRIGHTNESS_PERCENT, min(MAX_BRIGHTNESS_PERCENT, percent))
 
 
 @dataclass
@@ -83,8 +100,12 @@ class IDotMatrixDevice:
         self._connected = False
         # whether a Bluetooth adapter or proxy sees the display (it was found at the start, or this would fail)
         self._present = True
-        # the display vanished while it was not connected: it lost its power (or went out of reach)
-        self._lost = False
+        # the connection dropped without being closed, or the display vanished while it was not connected: the
+        # display may have restarted, so it is unavailable until it is connected and has the assumed state again
+        self._link_lost = False
+        # the integration closes the connection itself, which is not a lost link
+        self._closing = False
+        self._reconnect_task: asyncio.Task | None = None
         # the task that shows the pictures of a slideshow, as long as there is one
         self.slideshow: asyncio.Task | None = None
 
@@ -164,9 +185,6 @@ class IDotMatrixDevice:
     def update_ble_device(self, ble_device: BLEDevice) -> None:
         """The scanners found the device again, possibly through another adapter or proxy."""
         self.client.set_ble_device(ble_device)
-        if self._lost:
-            self._lost = False
-            self._restarted()
         self._set_present(True)
 
     @callback
@@ -174,27 +192,19 @@ class IDotMatrixDevice:
         """No scanner has seen the display for a while: it has no power, or it is out of reach."""
         # a connected display does not advertise, so it is only lost when it vanishes while not connected
         if not self._connected:
-            self._lost = True
-        self._set_present(False)
-
-    def _restarted(self) -> None:
-        """
-        The display is back after it vanished, which is nearly always a loss of power. It then starts with the
-        screen on, whatever it was before, so the assumed state follows. What it shows is its own choice, not what
-        was sent last (a slideshow goes on with its next picture).
-        """
-        _LOGGER.info("%s is back after it was gone, it starts with the screen on", self.address)
-        self.state.is_on = True
-        self.state.mode = None
+            self._lose_link()
+        self._present = False
         self.async_state_changed()
 
     @property
     def available(self) -> bool:
         """
         Whether the display can be reached. A connected display stops advertising, so the scanners lose it while it
-        is connected: it is only unavailable when it is neither seen nor connected.
+        is connected: it is unavailable when it is neither seen nor connected. It is also unavailable after the
+        connection dropped (or the display vanished) until it is connected again and has the assumed state, so that
+        automations see when it is back (it may have restarted and show something else).
         """
-        return self._present or self._connected
+        return (self._present or self._connected) and not self._link_lost
 
     def _set_present(self, present: bool) -> None:
         was_available = self.available
@@ -206,7 +216,17 @@ class IDotMatrixDevice:
         """Closes the connection."""
         self.stop_slideshow()
         self._stop_idle_timer()
-        await self.client.disconnect()
+        if self._reconnect_task is not None:
+            self._reconnect_task.cancel()
+            self._reconnect_task = None
+        await self._async_close()
+
+    async def _async_close(self) -> None:
+        self._closing = True
+        try:
+            await self.client.disconnect()
+        finally:
+            self._closing = False
 
     async def _on_connected(self) -> None:
         _LOGGER.debug("Connected to %s", self.address)
@@ -220,8 +240,51 @@ class IDotMatrixDevice:
     async def _on_disconnected(self) -> None:
         _LOGGER.debug("Disconnected from %s", self.address)
         self._connected = False
-        if not self.available:
-            self.async_state_changed()
+        if not self._closing:
+            _LOGGER.info("The connection to %s dropped, reconnecting", self.address)
+            self._lose_link()
+        self.async_state_changed()
+
+    def _lose_link(self) -> None:
+        self._link_lost = True
+        if self._reconnect_task is None or self._reconnect_task.done():
+            self._reconnect_task = self.hass.async_create_background_task(
+                self._async_reconnect(), f"{DOMAIN} reconnect {self.address}"
+            )
+
+    async def _async_reconnect(self) -> None:
+        """Connects again after a lost link, as soon as a Bluetooth adapter or proxy can reach the display."""
+        delay = RECONNECT_MIN_DELAY
+        while self._link_lost and not self._connected:
+            await asyncio.sleep(delay)
+            if self._connected or not self._link_lost:
+                return
+            if self._ble_device() is None:
+                continue
+            try:
+                await self.client.connect()
+            except Exception as ex:  # noqa: BLE001
+                _LOGGER.debug("Could not reconnect to %s: %s", self.address, ex)
+                delay = min(delay * 2, RECONNECT_MAX_DELAY)
+
+    async def async_restore_screen(self) -> None:
+        """
+        Sends the assumed brightness and on/off state, after every connection. A display that restarted (f.e. after a
+        loss of power) starts with the screen on, and a new connection plays an animation, so the screen is set to
+        what Home Assistant knows. The brightness goes first, in case it switches the screen on. The display is
+        available again afterwards, also if that fails.
+        """
+        state = self.state
+        common = self.client.common
+        try:
+            await self.call(common.set_brightness(brightness_to_percent(state.brightness)))
+            await self.call(common.turn_on() if state.is_on else common.turn_off())
+        except HomeAssistantError as ex:
+            _LOGGER.debug("Could not restore the screen of %s: %s", self.address, ex)
+        finally:
+            if self._link_lost:
+                self._link_lost = False
+                self.async_state_changed()
 
     def add_connected_listener(self, listener: Callable[[], Awaitable[Any]]) -> CALLBACK_TYPE:
         """Calls the listener every time a connection was made."""
@@ -243,7 +306,7 @@ class IDotMatrixDevice:
         async def _disconnect(_now: Any) -> None:
             self._cancel_idle = None
             _LOGGER.debug("Closing the idle connection to %s", self.address)
-            await self.client.disconnect()
+            await self._async_close()
 
         self._cancel_idle = async_call_later(self.hass, self.idle_timeout, _disconnect)
 

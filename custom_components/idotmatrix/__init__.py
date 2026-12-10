@@ -85,12 +85,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: IDotMatrixConfigEntry) -
     entry.async_on_unload(bluetooth.async_track_unavailable(hass, _async_unavailable, address, connectable=True))
 
     async def _on_connected() -> None:
-        """The clock of the display is set on every connection, as the official app does it."""
+        """
+        The clock of the display is set on every connection, as the official app does it, then the screen gets the
+        assumed state.
+        """
         try:
             info = await device.async_sync_time()
         except Exception:  # noqa: BLE001
             _LOGGER.debug("Could not set the time of %s", address, exc_info=True)
-            return
+            info = None
+        await device.async_restore_screen()
         if info is not None:
             registry = dr.async_get(hass)
             if registered := registry.async_get_device_by_connection(

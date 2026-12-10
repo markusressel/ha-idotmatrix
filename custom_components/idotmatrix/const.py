@@ -22,6 +22,9 @@ MAX_IDLE_TIMEOUT = 3600
 # While the connection is kept open, a silent device is asked for a sign of life this often, so that a link that died
 # without Bluetooth noticing (f.e. the display was unplugged) is found.
 HEARTBEAT_INTERVAL = 60
+# seconds between attempts to connect again after the connection dropped, doubled after every failed attempt
+RECONNECT_MIN_DELAY = 2
+RECONNECT_MAX_DELAY = 60
 
 # The pause between two uploads of pictures. The display takes them back to back, but a Bluetooth proxy that is still
 # busy with the previous one lets the display miss the acknowledgement of a chunk (the upload fails after 5 seconds).

@@ -34,7 +34,7 @@ If nothing is discovered, add the integration manually. It lists every display t
 
 ## Entities
 
-The display does not report its state, so the state of the entities is assumed (the last thing that was sent) and restored after a restart of Home Assistant, also when the display could not be reached at that moment. After a loss of power the display starts with the screen on, so the light turns on in Home Assistant when the display comes back after it was gone. Home Assistant would show two lightning buttons instead of a toggle for entities that are marked as "assumed", so they are shown as normal toggles.
+The display does not report its state, so the state of the entities is assumed (the last thing that was sent) and restored after a restart of Home Assistant, also when the display could not be reached at that moment. Every time Home Assistant connects to the display it sends the known brightness and on/off state, so a display that restarted after a loss of power (it then starts with the screen on) is set back. When the connection drops, the entities are unavailable until the display is connected again, which happens by itself. Home Assistant would show two lightning buttons instead of a toggle for entities that are marked as "assumed", so they are shown as normal toggles.
 
 | Entity | What it does |
 |---|---|
