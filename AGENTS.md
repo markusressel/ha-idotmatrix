@@ -84,6 +84,14 @@ tests/               pytest-homeassistant-custom-component, the library client i
   on PyPI before a release of the integration can be installed.
 - HACS needs no releases (it follows the latest commit of the default branch). If you create a release, its tag has to
   match `version` in `manifest.json`.
+- Versions are `<integration>+lib.<library>`, f.e. `2.1.1+lib.2.1.0`: the integration's own semantic version, and the
+  version of the library it pins as build metadata. Bump the integration part like any semantic version (patch for
+  fixes, minor for features, major for breaking changes), and bump it with every library update too, because Home
+  Assistant and HACS compare only the part before the `+` (`2.1.2+lib.2.1.0` is newer than `2.1.1+lib.2.1.0`, but
+  `2.1.1+lib.2.1.1` is not newer than `2.1.1+lib.2.1.0`). Never use `-` instead of `+`: that makes it a pre-release,
+  which sorts before the version without it. The same string goes into `version` in `manifest.json` and the tag. The
+  release title shows both in words: `2.1.1 (library 2.1.0)`. Up to 2.1.0 the integration used the version of the
+  library alone.
 
 ## Boundaries
 

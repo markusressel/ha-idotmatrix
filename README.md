@@ -190,6 +190,8 @@ uv pip install -r requirements_test.txt idotmatrix-api-client==2.1.0   # or -e .
 uv run --no-sync python -m pytest
 ```
 
+Versions look like `2.1.1+lib.2.1.0`: the version of the integration, then the version of [idotmatrix-api-client](https://github.com/markusressel/idotmatrix-api-client) it uses. Home Assistant and HACS compare only the part before the `+`.
+
 The library does the protocol work, see its [documentation of the protocol](https://github.com/markusressel/idotmatrix-api-client/blob/main/docs/DEVICE-PROTOCOL.md).
 
 ## Related projects
